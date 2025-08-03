@@ -1,0 +1,40 @@
+version: '3.8'
+services:
+  sqlserver:
+    build:
+      context: .
+      dockerfile: Dockerfile.sqlserver
+    container_name: nzwalks-sqlserver
+    environment:
+      SA_PASSWORD: YourStrongP@ssword123!
+      ACCEPT_EULA: Y
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql/data
+      - ./NZWalksDb.bak:/var/opt/mssql/backup/NZWalksDb.bak
+    networks:
+      - nzwalks-network
+
+  webapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nzwalks-webapi
+    ports:
+      - "8088:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__NZWalks=Server=sqlserver;Database=NZWalksDb;User Id=sa;Password=YourStrongP@ssword123!;TrustServerCertificate=True
+    depends_on:
+      - sqlserver
+    networks:
+      - nzwalks-network
+    command: [ "sh", "-c", "for i in {1..60}; do nc -z sqlserver 1433 && echo 'SQL Server is up' && dotnet NZWalks.API.dll; echo 'Waiting for SQL Server...'; sleep 2; done" ]
+
+networks:
+  nzwalks-network:
+    driver: bridge
+
+volumes:
+  sqlserver-data:
